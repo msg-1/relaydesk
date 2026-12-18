@@ -1,0 +1,27 @@
+# Local dev stack. Runs on the Mac (Docker Desktop / OrbStack) and on the Z800.
+services:
+  postgres:
+    image: pgvector/pgvector:pg17 # shortcut: floating tag, pin by digest after the first pull on the Z800
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: relaydesk
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+
+  migrate:
+    image: ghcr.io/amacneil/dbmate:2
+    command: ["--wait", "up"]
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/relaydesk?sslmode=disable
+      DBMATE_SCHEMA_FILE: /db/schema.sql
+    volumes: [./db:/db]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata:
